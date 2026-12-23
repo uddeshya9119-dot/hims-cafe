@@ -1,0 +1,124 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HIMS CAFE - Owner Admin</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial;background:#f5f3f0;color:#30251f}
+header{background:#512b1d;color:white;padding:20px}
+header h2{margin:0}
+header p{margin:6px 0 0;color:#e8d8cd}
+.container{padding:15px;max-width:1000px;margin:auto}
+.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.card{background:white;padding:18px;border-radius:12px;box-shadow:0 2px 8px #ddd}
+.card h3{margin:0;color:#777;font-size:13px}
+.card h1{margin:12px 0 0;color:#673b25}
+.section{background:white;padding:16px;border-radius:12px;margin-top:18px}
+.section h3{margin-top:0}
+.order{border:1px solid #e4ded8;border-radius:10px;padding:12px;margin:12px 0}
+.order img{width:65px;height:65px;object-fit:cover;border-radius:8px;vertical-align:middle;margin-right:10px}
+.item{display:flex;align-items:center;margin:10px 0}
+.details{flex:1}
+button{border:0;padding:10px 13px;border-radius:7px;margin:4px;cursor:pointer;color:white;background:#713d25}
+.reject{background:#b83232}
+.status{font-weight:bold;color:#a05a20}
+.empty{text-align:center;padding:25px;color:#777}
+footer{text-align:center;color:#888;padding:25px}
+@media(max-width:450px){.cards{grid-template-columns:1fr 1fr}.card{padding:13px}}
+</style>
+</head>
+<body>
+
+<header>
+<h2>☕ HIMS CAFE</h2>
+<p>Owner Administration Dashboard</p>
+</header>
+
+<div class="container">
+
+<div class="cards">
+<div class="card">
+<h3>Total Orders</h3>
+<h1 id="totalOrders">0</h1>
+</div>
+<div class="card">
+<h3>Pending Orders</h3>
+<h1 id="pendingOrders">0</h1>
+</div>
+<div class="card">
+<h3>Completed Orders</h3>
+<h1 id="completedOrders">0</h1>
+</div>
+<div class="card">
+<h3>Total Sales</h3>
+<h1 id="totalSales">₹0</h1>
+</div>
+</div>
+
+<div class="section">
+<h3>📦 All Customer Orders</h3>
+<div id="orders">
+<div class="empty">No orders available yet</div>
+</div>
+</div>
+
+</div>
+
+<footer>HIMS CAFE © Owner Panel</footer>
+
+<script>
+let orders=[];
+
+function render(){
+document.getElementById("totalOrders").innerText=orders.length;
+document.getElementById("pendingOrders").innerText=
+orders.filter(o=>o.status==="Pending").length;
+document.getElementById("completedOrders").innerText=
+orders.filter(o=>o.status==="Delivered").length;
+
+let sales=orders.filter(o=>o.status==="Delivered")
+.reduce((sum,o)=>sum+o.total,0);
+document.getElementById("totalSales").innerText="₹"+sales;
+
+let box=document.getElementById("orders");
+
+if(!orders.length){
+box.innerHTML='<div class="empty">No orders available yet</div>';
+return;
+}
+
+box.innerHTML=orders.map((o,i)=>`
+<div class="order">
+<h3>Order #${o.id}</h3>
+<p><b>Customer:</b> ${o.name}</p>
+<p><b>Mobile:</b> ${o.phone}</p>
+<p><b>Items:</b></p>
+${o.items.map(item=>`
+<div class="item">
+<img src="${item.image}">
+<div class="details">${item.name} × ${item.qty}
+<br><b>₹${item.price*item.qty}</b></div>
+</div>`).join("")}
+<h3>Total: ₹${o.total}</h3>
+<p>Status: <span class="status">${o.status}</span></p>
+<button onclick="changeStatus(${i},'Accepted')">Accept</button>
+<button onclick="changeStatus(${i},'Preparing')">Preparing</button>
+<button onclick="changeStatus(${i},'Ready')">Ready</button>
+<button onclick="changeStatus(${i},'Delivered')">Delivered</button>
+<button class="reject" onclick="changeStatus(${i},'Rejected')">Reject</button>
+</div>
+`).join("");
+}
+
+function changeStatus(i,status){
+orders[i].status=status;
+render();
+}
+
+render();
+</script>
+</body>
+</html>
