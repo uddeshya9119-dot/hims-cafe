@@ -3,122 +3,216 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>HIMS CAFE - Owner Admin</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HIMS CAFE - Owner App</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;font-family:Arial;background:#f5f3f0;color:#30251f}
+body{margin:0;background:#f7f3ef;color:#30251f;font-family:Arial}
 header{background:#512b1d;color:white;padding:20px}
 header h2{margin:0}
-header p{margin:6px 0 0;color:#e8d8cd}
-.container{padding:15px;max-width:1000px;margin:auto}
-.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
-.card{background:white;padding:18px;border-radius:12px;box-shadow:0 2px 8px #ddd}
-.card h3{margin:0;color:#777;font-size:13px}
-.card h1{margin:12px 0 0;color:#673b25}
-.section{background:white;padding:16px;border-radius:12px;margin-top:18px}
-.section h3{margin-top:0}
-.order{border:1px solid #e4ded8;border-radius:10px;padding:12px;margin:12px 0}
-.order img{width:65px;height:65px;object-fit:cover;border-radius:8px;vertical-align:middle;margin-right:10px}
-.item{display:flex;align-items:center;margin:10px 0}
-.details{flex:1}
-button{border:0;padding:10px 13px;border-radius:7px;margin:4px;cursor:pointer;color:white;background:#713d25}
-.reject{background:#b83232}
-.status{font-weight:bold;color:#a05a20}
-.empty{text-align:center;padding:25px;color:#777}
-footer{text-align:center;color:#888;padding:25px}
-@media(max-width:450px){.cards{grid-template-columns:1fr 1fr}.card{padding:13px}}
+header p{margin:6px 0}
+main{max-width:750px;margin:auto;padding:16px}
+.panel{background:white;padding:18px;border-radius:14px;margin:15px 0;box-shadow:0 2px 8px #ddd}
+input{width:100%;padding:13px;margin:8px 0;border:1px solid #ccc;border-radius:8px}
+button{border:0;border-radius:7px;padding:11px 14px;margin:4px;background:#713d25;color:white;cursor:pointer}
+button:disabled{opacity:.5}
+.red{background:#b83232}
+.green{background:#247a42}
+.order{background:white;padding:15px;margin:14px 0;border-radius:12px;border:1px solid #ddd}
+.food{display:flex;gap:12px;align-items:center;margin:10px 0}
+.food img{width:65px;height:65px;object-fit:cover;border-radius:8px}
+.muted{color:#777;font-size:13px}
+.status{font-weight:bold;color:#9b5b21}
+#dashboard{display:none}
 </style>
 </head>
 <body>
-
 <header>
 <h2>☕ HIMS CAFE</h2>
-<p>Owner Administration Dashboard</p>
+<p>Owner Admin Dashboard</p>
 </header>
 
-<div class="container">
+<main>
+<section id="login" class="panel">
+<h2>Owner Login</h2>
+<p class="muted">Only authorised cafe owner can access orders.</p>
+<input id="email" type="email" placeholder="Owner Email">
+<input id="password" type="password" placeholder="Password">
+<button id="loginBtn" onclick="login()">LOGIN</button>
+<p id="loginMsg"></p>
+</section>
 
-<div class="cards">
-<div class="card">
-<h3>Total Orders</h3>
-<h1 id="totalOrders">0</h1>
+<section id="dashboard">
+<div class="panel">
+<h2>Welcome, Cafe Owner</h2>
+<button class="red" onclick="logout()">LOGOUT</button>
+<div id="stats">Loading...</div>
 </div>
-<div class="card">
-<h3>Pending Orders</h3>
-<h1 id="pendingOrders">0</h1>
+<div class="panel">
+<h3>📦 Live Customer Orders</h3>
+<div id="orders">Loading orders...</div>
 </div>
-<div class="card">
-<h3>Completed Orders</h3>
-<h1 id="completedOrders">0</h1>
-</div>
-<div class="card">
-<h3>Total Sales</h3>
-<h1 id="totalSales">₹0</h1>
-</div>
-</div>
+</section>
+</main>
 
-<div class="section">
-<h3>📦 All Customer Orders</h3>
-<div id="orders">
-<div class="empty">No orders available yet</div>
-</div>
-</div>
+<script type="module">
+import {initializeApp}
+from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 
-</div>
+import {
+ getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut
+} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
 
-<footer>HIMS CAFE © Owner Panel</footer>
+import {
+ getFirestore,collection,onSnapshot,doc,updateDoc,query,orderBy
+} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 
-<script>
-let orders=[];
+const firebaseConfig = {
+ apiKey: "AIzaSyAbuh75nMcVc-ukm4UPjpZHU9RUYbj97Jc",
+ authDomain: "hims-cafe.firebaseapp.com",
+ projectId: "hims-cafe",
+ storageBucket: "hims-cafe.firebasestorage.app",
+ messagingSenderId: "867207874801",
+ appId: "1:867207874801:web:ece992ce890f97553f8150",
+ measurementId: "G-PPCQT5X95T"
+};
 
-function render(){
-document.getElementById("totalOrders").innerText=orders.length;
-document.getElementById("pendingOrders").innerText=
-orders.filter(o=>o.status==="Pending").length;
-document.getElementById("completedOrders").innerText=
-orders.filter(o=>o.status==="Delivered").length;
+const OWNER_UID = "QdfWwUtUGjO0R7gQY20rSvdq44Z2";
 
-let sales=orders.filter(o=>o.status==="Delivered")
-.reduce((sum,o)=>sum+o.total,0);
-document.getElementById("totalSales").innerText="₹"+sales;
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
 
-let box=document.getElementById("orders");
+const loginBox = document.getElementById("login");
+const dashboard = document.getElementById("dashboard");
+const loginMsg = document.getElementById("loginMsg");
+const ordersBox = document.getElementById("orders");
+const stats = document.getElementById("stats");
 
-if(!orders.length){
-box.innerHTML='<div class="empty">No orders available yet</div>';
-return;
+let unsubscribeOrders = null;
+let currentOrders = [];
+
+function safe(value){
+ return String(value ?? "").replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",
+ '"':"&quot;","'":"&#39;"
+ }[c]));
 }
 
-box.innerHTML=orders.map((o,i)=>`
-<div class="order">
-<h3>Order #${o.id}</h3>
-<p><b>Customer:</b> ${o.name}</p>
-<p><b>Mobile:</b> ${o.phone}</p>
-<p><b>Items:</b></p>
-${o.items.map(item=>`
-<div class="item">
-<img src="${item.image}">
-<div class="details">${item.name} × ${item.qty}
-<br><b>₹${item.price*item.qty}</b></div>
-</div>`).join("")}
-<h3>Total: ₹${o.total}</h3>
-<p>Status: <span class="status">${o.status}</span></p>
-<button onclick="changeStatus(${i},'Accepted')">Accept</button>
-<button onclick="changeStatus(${i},'Preparing')">Preparing</button>
-<button onclick="changeStatus(${i},'Ready')">Ready</button>
-<button onclick="changeStatus(${i},'Delivered')">Delivered</button>
-<button class="reject" onclick="changeStatus(${i},'Rejected')">Reject</button>
-</div>
-`).join("");
+window.login = async function(){
+ const email=document.getElementById("email").value.trim();
+ const password=document.getElementById("password").value;
+ loginMsg.textContent="Signing in...";
+ try{
+  await signInWithEmailAndPassword(auth,email,password);
+ }catch(e){
+  loginMsg.textContent="Login failed: "+e.message;
+ }
+};
+
+window.logout = async function(){
+ if(unsubscribeOrders) unsubscribeOrders();
+ await signOut(auth);
+};
+
+onAuthStateChanged(auth,user=>{
+ if(!user){
+  loginBox.style.display="block";
+  dashboard.style.display="none";
+  if(unsubscribeOrders) unsubscribeOrders();
+  return;
+ }
+
+ if(user.uid !== OWNER_UID){
+  alert("Access denied. This account is not the cafe owner.");
+  signOut(auth);
+  return;
+ }
+
+ loginBox.style.display="none";
+ dashboard.style.display="block";
+ listenOrders();
+});
+
+function listenOrders(){
+ if(unsubscribeOrders) unsubscribeOrders();
+
+ const q=query(collection(db,"orders"),orderBy("createdAt","desc"));
+
+ unsubscribeOrders=onSnapshot(q,snapshot=>{
+  currentOrders=snapshot.docs.map(d=>({
+   id:d.id,...d.data()
+  }));
+  renderOrders();
+ },error=>{
+  ordersBox.textContent="Could not load orders: "+error.message;
+ });
 }
 
-function changeStatus(i,status){
-orders[i].status=status;
-render();
+function renderOrders(){
+ const pending=currentOrders.filter(o=>o.status==="Pending").length;
+ const completed=currentOrders.filter(o=>o.status==="Delivered").length;
+ const sales=currentOrders
+  .filter(o=>o.status==="Delivered")
+  .reduce((sum,o)=>sum+Number(o.total||0),0);
+
+ stats.innerHTML=`
+  <p>Total Orders: <b>${currentOrders.length}</b></p>
+  <p>Pending: <b>${pending}</b></p>
+  <p>Delivered: <b>${completed}</b></p>
+  <p>Total Delivered Sales: <b>₹${sales}</b></p>
+ `;
+
+ if(!currentOrders.length){
+  ordersBox.innerHTML="<p>No orders received yet.</p>";
+  return;
+ }
+
+ ordersBox.innerHTML=currentOrders.map(o=>{
+  const items=Array.isArray(o.items)?o.items:[];
+  const date=o.createdAt?.toDate
+   ? o.createdAt.toDate().toLocaleString("en-IN")
+   : "Date unavailable";
+
+  return `
+   <div class="order">
+    <h3>Order #${safe(o.id.slice(0,8))}</h3>
+    <p><b>Customer:</b> ${safe(o.name)}</p>
+    <p><b>Mobile:</b> ${safe(o.phone)}</p>
+    <p class="muted">${safe(date)}</p>
+    <hr>
+    ${items.map(item=>`
+     <div class="food">
+      <img src="${safe(item.image)}"
+       onerror="this.style.display='none'">
+      <div>
+       <b>${safe(item.name)}</b><br>
+       Quantity: ${safe(item.qty)}<br>
+       ₹${Number(item.price||0)*Number(item.qty||0)}
+      </div>
+     </div>
+    `).join("")}
+    <hr>
+    <h3>Total: ₹${Number(o.total||0)}</h3>
+    <p>Status: <span class="status">${safe(o.status)}</span></p>
+    ${["Accepted","Preparing","Ready","Delivered","Rejected"].map(s=>`
+     <button ${o.status===s?"disabled":""}
+      onclick="changeStatus('${safe(o.id)}','${s}')">
+      ${s}
+     </button>
+    `).join("")}
+   </div>
+  `;
+ }).join("");
 }
 
-render();
+window.changeStatus=async function(id,status){
+ try{
+  await updateDoc(doc(db,"orders",id),{status});
+ }catch(e){
+  alert("Status update failed: "+e.message);
+ }
+};
 </script>
 </body>
 </html>
