@@ -1,54 +1,372 @@
-rules_version = '2';
 
-service cloud.firestore {
-  match /databases/{database}/documents {
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HIMS CAFE - Owner Dashboard</title>
 
-    function isOwner() {
-      return request.auth != null
-        && request.auth.uid == "W010uijEABXmOrU1aDY0IxYKEPx1";
-    }
-
-    match /orders/{orderId} {
-
-      // Customer can create orders
-      allow create: if
-        request.resource.data.keys().hasAll([
-          'name',
-          'phone',
-          'items',
-          'total',
-          'status',
-          'createdAt'
-        ])
-        && request.resource.data.name is string
-        && request.resource.data.phone is string
-        && request.resource.data.phone.matches('^[0-9]{10}$')
-        && request.resource.data.items is list
-        && request.resource.data.items.size() >= 1
-        && request.resource.data.items.size() <= 30
-        && request.resource.data.total is number
-        && request.resource.data.total >= 0
-        && request.resource.data.total <= 50000
-        && request.resource.data.status == 'Pending'
-        && request.resource.data.createdAt == request.time;
-
-      // Only owner can read orders
-      allow read: if isOwner();
-
-      // Only owner can update order status
-      allow update: if isOwner()
-        && request.resource.data.diff(resource.data)
-          .affectedKeys().hasOnly(['status'])
-        && request.resource.data.status in [
-          'Accepted',
-          'Preparing',
-          'Ready',
-          'Delivered',
-          'Rejected'
-        ];
-
-      // Only owner can delete
-      allow delete: if isOwner();
-    }
-  }
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;font-family:Arial,sans-serif;
+ background:#f4f4f4;color:#222;
 }
+header{
+ background:#291306;color:white;
+ padding:22px 15px;
+}
+header h1{margin:0;font-size:27px}
+header p{margin:8px 0 0;color:#ddd}
+.container{max-width:950px;margin:25px auto;padding:15px}
+.card{
+ background:white;padding:25px;border-radius:16px;
+ box-shadow:0 4px 18px #0001;margin-bottom:20px;
+}
+h2{margin-top:0}
+input{
+ width:100%;padding:14px;margin:9px 0;
+ border:1px solid #ccc;border-radius:8px;font-size:16px;
+}
+button{
+ border:0;border-radius:8px;padding:12px 17px;
+ font-size:15px;cursor:pointer;font-weight:bold;
+}
+.login-btn{background:#8b4513;color:white;width:100%;margin-top:10px}
+.logout{background:#d32f2f;color:white;float:right}
+.order{
+ border:1px solid #ddd;padding:17px;
+ border-radius:12px;margin:15px 0;
+}
+.order h3{margin-top:0}
+.item{padding:7px 0;border-bottom:1px solid #eee}
+.item img{
+ width:48px;height:48px;object-fit:cover;
+ vertical-align:middle;border-radius:6px;margin-right:8px;
+}
+.status{
+ display:inline-block;background:#fff0dc;
+ padding:6px 10px;border-radius:20px;margin:8px 0;
+}
+.actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+.actions button{color:white}
+.accept{background:#16883c}
+.preparing{background:#ed8b00}
+.ready{background:#1976d2}
+.delivered{background:#555}
+.reject{background:#c62828}
+#dashboard{display:none}
+#message{color:#c62828;margin-top:12px}
+.small{color:#777;font-size:13px}
+@media(max-width:500px){
+ .container{padding:10px}
+ .card{padding:18px}
+ header h1{font-size:23px}
+ .actions button{font-size:13px;padding:10px}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>☕ HIMS CAFE</h1>
+<p>Owner Admin Dashboard</p>
+</header>
+
+<div class="container">
+
+<!-- LOGIN -->
+<div class="card" id="loginBox">
+<h2>Owner Login</h2>
+<p class="small">Only authorized cafe owner can access orders.</p>
+
+<input type="email" id="email" placeholder="Owner Email" autocomplete="username">
+
+<input type="password" id="password" placeholder="Password" autocomplete="current-password">
+
+<button class="login-btn" id="loginBtn">LOGIN</button>
+
+<div id="message"></div>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboard">
+
+<div class="card">
+<button class="logout" id="logoutBtn">Logout</button>
+<h2>Welcome, Cafe Owner</h2>
+<p>Live Customer Orders</p>
+<p id="orderCount">Loading orders...</p>
+</div>
+
+<div id="orders">
+<div class="card">Loading orders...</div>
+</div>
+
+</div>
+</div>
+
+<script type="module">
+
+import { initializeApp }
+from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+
+import {
+ getAuth,
+ signInWithEmailAndPassword,
+ onAuthStateChanged,
+ signOut
+}
+from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
+
+import {
+ getFirestore,
+ collection,
+ onSnapshot,
+ doc,
+ updateDoc
+}
+from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+
+const firebaseConfig = {
+ apiKey: "AIzaSyAbuh75nMcVc-ukm4UPjpZHU9RUYbj97Jc",
+ authDomain: "hims-cafe.firebaseapp.com",
+ projectId: "hims-cafe",
+ storageBucket: "hims-cafe.firebasestorage.app",
+ messagingSenderId: "867207874801",
+ appId: "1:867207874801:web:ece992ce890f97553f8150",
+ measurementId: "G-PPCQT5X95T"
+};
+
+// YOUR OWNER UID
+const OWNER_UID = "W010uijEABXmOrU1aDY0IxYKEPx1";
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+const loginBox = document.getElementById("loginBox");
+const dashboard = document.getElementById("dashboard");
+const message = document.getElementById("message");
+const ordersBox = document.getElementById("orders");
+
+let unsubscribeOrders = null;
+
+function showLogin(){
+ loginBox.style.display = "block";
+ dashboard.style.display = "none";
+}
+
+function showDashboard(){
+ loginBox.style.display = "none";
+ dashboard.style.display = "block";
+}
+
+// LOGIN
+document.getElementById("loginBtn").addEventListener("click", async()=>{
+ const email = document.getElementById("email").value.trim();
+ const password = document.getElementById("password").value;
+
+ message.style.color = "#c62828";
+
+ if(!email || !password){
+  message.textContent = "Please enter email and password.";
+  return;
+ }
+
+ const btn = document.getElementById("loginBtn");
+ btn.disabled = true;
+ btn.textContent = "Logging in...";
+
+ try{
+  await signInWithEmailAndPassword(auth,email,password);
+ }catch(error){
+  message.textContent = "Login failed: " + error.message;
+ }finally{
+  btn.disabled = false;
+  btn.textContent = "LOGIN";
+ }
+});
+
+// AUTH CHECK
+onAuthStateChanged(auth, async(user)=>{
+ if(user){
+
+  if(user.uid !== OWNER_UID){
+   showLogin();
+   message.textContent =
+   "Access denied. This account is not the cafe owner.";
+
+   await signOut(auth);
+   return;
+  }
+
+  message.textContent = "";
+  showDashboard();
+  loadOrders();
+
+ }else{
+  if(unsubscribeOrders){
+   unsubscribeOrders();
+   unsubscribeOrders = null;
+  }
+  showLogin();
+ }
+});
+
+// LOAD LIVE ORDERS
+function loadOrders(){
+
+ if(unsubscribeOrders) unsubscribeOrders();
+
+ ordersBox.innerHTML = "<div class='card'>Loading orders...</div>";
+
+ unsubscribeOrders = onSnapshot(
+  collection(db,"orders"),
+  (snapshot)=>{
+
+   const allOrders = [];
+
+   snapshot.forEach((item)=>{
+    allOrders.push({
+     id:item.id,
+     ...item.data()
+    });
+   });
+
+   allOrders.sort((a,b)=>{
+    const ta = a.createdAt?.toMillis?.() || 0;
+    const tb = b.createdAt?.toMillis?.() || 0;
+    return tb-ta;
+   });
+
+   document.getElementById("orderCount").textContent =
+   "Total Orders: " + allOrders.length;
+
+   if(allOrders.length === 0){
+    ordersBox.innerHTML =
+    "<div class='card'>No orders received yet.</div>";
+    return;
+   }
+
+   ordersBox.innerHTML = "";
+
+   allOrders.forEach((order)=>{
+    const card = document.createElement("div");
+    card.className = "order";
+
+    const heading = document.createElement("h3");
+    heading.textContent = "Order #" + order.id.slice(0,8);
+    card.appendChild(heading);
+
+    const details = document.createElement("p");
+    details.textContent =
+    "Customer: " + (order.name || "N/A") +
+    " | Phone: " + (order.phone || "N/A");
+    card.appendChild(details);
+
+    const status = document.createElement("div");
+    status.className = "status";
+    status.textContent = "Status: " + (order.status || "Pending");
+    card.appendChild(status);
+
+    const itemsTitle = document.createElement("p");
+    itemsTitle.textContent = "Order Items:";
+    card.appendChild(itemsTitle);
+
+    (Array.isArray(order.items) ? order.items : []).forEach(item=>{
+     const row = document.createElement("div");
+     row.className = "item";
+
+     if(item.image){
+      const img = document.createElement("img");
+      img.src = item.image;
+      img.alt = item.name || "Item";
+      row.appendChild(img);
+     }
+
+     const text = document.createElement("span");
+     text.textContent =
+     (item.name || "Item") +
+     " × " + (item.qty || 1) +
+     " = ₹" + ((Number(item.price)||0) * (Number(item.qty)||1));
+
+     row.appendChild(text);
+     card.appendChild(row);
+    });
+
+    const total = document.createElement("h3");
+    total.textContent = "Total: ₹" + (order.total || 0);
+    card.appendChild(total);
+
+    const time = document.createElement("p");
+    time.className = "small";
+    time.textContent = order.createdAt?.toDate
+     ? "Date: " + order.createdAt.toDate().toLocaleString("en-IN")
+     : "Date: Not available";
+    card.appendChild(time);
+
+    const actions = document.createElement("div");
+    actions.className = "actions";
+
+    const statuses = [
+     ["Accepted","accept"],
+     ["Preparing","preparing"],
+     ["Ready","ready"],
+     ["Delivered","delivered"],
+     ["Rejected","reject"]
+    ];
+
+    statuses.forEach(([value,css])=>{
+     const button = document.createElement("button");
+     button.className = css;
+     button.textContent = value;
+
+     button.addEventListener("click",()=>{
+      changeStatus(order.id,value,button);
+     });
+
+     actions.appendChild(button);
+    });
+
+    card.appendChild(actions);
+    ordersBox.appendChild(card);
+   });
+  },
+  (error)=>{
+   ordersBox.innerHTML =
+   "<div class='card'>Orders error: " +
+   error.message + "</div>";
+  }
+ );
+}
+
+// UPDATE ORDER STATUS
+async function changeStatus(orderId,status,button){
+
+ button.disabled = true;
+
+ try{
+  await updateDoc(doc(db,"orders",orderId),{
+   status:status
+  });
+ }catch(error){
+  alert("Update failed: " + error.message);
+ }finally{
+  button.disabled = false;
+ }
+}
+
+// LOGOUT
+document.getElementById("logoutBtn").addEventListener("click",async()=>{
+ if(unsubscribeOrders){
+  unsubscribeOrders();
+  unsubscribeOrders = null;
+ }
+ await signOut(auth);
+});
+
+</script>
+</body>
+</html>
