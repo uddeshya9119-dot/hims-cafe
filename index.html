@@ -3,228 +3,265 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>HIMS CAFE - Order Online</title>
+
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#fff8f0;color:#30251f;font-family:Arial}
-header{background:#512b1d;color:white;padding:22px 16px;text-align:center}
-header h1{font-size:30px;margin:0}
+body{margin:0;font-family:Arial,sans-serif;background:#fff8ef;color:#29201b}
+header{background:#24130d;color:white;text-align:center;padding:22px 12px}
+header h1{margin:0;color:#ffbf45;font-size:30px}
 header p{margin:8px 0 0}
-.hero{background:#713d25;color:white;padding:22px;text-align:center}
-h2{padding:0 14px}
-.menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:12px}
-.item{background:white;border-radius:13px;overflow:hidden;box-shadow:0 2px 8px #ddd}
-.item img{width:100%;height:125px;object-fit:cover}
-.item h3{font-size:15px;margin:10px}
-.item p{margin:8px 10px;color:#8b4b25;font-weight:bold}
-.item select{width:calc(100% - 20px);margin:4px 10px;padding:8px;border-radius:6px;border:1px solid #ddd}
-button{background:#713d25;color:white;border:0;padding:11px;border-radius:7px;cursor:pointer}
-.item button{margin:8px 10px 12px;width:calc(100% - 20px)}
-button:disabled{opacity:.45}
-.cart{background:white;margin:14px;padding:16px;border-radius:12px;box-shadow:0 2px 8px #ddd}
-.cartrow{display:flex;justify-content:space-between;gap:8px;margin:12px 0;align-items:center}
-.qty button{padding:6px 10px}
-input{width:100%;padding:13px;margin:7px 0;border:1px solid #ccc;border-radius:7px}
-#place{width:100%;font-size:16px;margin-top:12px}
-#message{padding:10px;text-align:center;font-weight:bold}
-.note{color:#777;font-size:12px}
-footer{text-align:center;padding:20px;color:#777}
-@media(max-width:350px){.menu{grid-template-columns:1fr}}
+.container{max-width:1100px;margin:auto;padding:15px}
+h2{color:#5b2815;border-bottom:2px solid #edb24c;padding-bottom:8px}
+.menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:14px}
+.card{background:white;border-radius:13px;overflow:hidden;box-shadow:0 3px 12px #00000015}
+.card img{width:100%;height:125px;object-fit:cover;display:block}
+.card-info{padding:11px}
+.card h3{font-size:16px;margin:0 0 8px}
+.price{font-weight:bold;color:#b34b12;font-size:17px}
+button{border:0;border-radius:7px;padding:10px 13px;background:#a94316;color:white;font-weight:bold;cursor:pointer}
+.card button{width:100%;margin-top:9px}
+.cart-box{background:white;padding:16px;border-radius:12px;margin-top:22px;box-shadow:0 3px 12px #00000012}
+.cart-item{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid #eee;padding:10px 0}
+.qty button{padding:5px 10px}
+input{width:100%;padding:13px;margin:7px 0 12px;border:1px solid #ccc;border-radius:7px;font-size:16px}
+.total{font-size:21px;font-weight:bold;color:#a94316}
+.place{width:100%;padding:15px;font-size:17px;background:#168044}
+#message{text-align:center;font-weight:bold;margin-top:12px}
+footer{text-align:center;padding:20px;color:#765b4c}
 </style>
 </head>
-<body>
 
+<body>
 <header>
 <h1>☕ HIMS CAFE</h1>
-<p>Good Food... Good Mood...</p>
+<p>Fresh Food • Great Taste • Order Online</p>
 </header>
 
-<div class="hero">
-<h2>Welcome to HIMS CAFE</h2>
-<p>Fresh Food • Fresh Mood</p>
-</div>
+<div class="container">
+<h2>🍽️ Our Food Menu</h2>
+<div id="foodMenu" class="menu"></div>
 
-<h2>Our Menu</h2>
-<div class="menu" id="menu"></div>
+<h2 style="margin-top:30px">🎁 Special Combos</h2>
+<div id="comboMenu" class="menu"></div>
 
-<div class="cart">
+<div class="cart-box">
 <h2>🛒 Your Cart</h2>
-<div id="cart">Your cart is empty</div>
-<hr>
-<h3 id="total">Total: ₹0</h3>
-<h3>Customer Details</h3>
-<input id="customerName" placeholder="Your Full Name">
-<input id="customerPhone" type="tel" maxlength="10" placeholder="10 Digit Mobile Number">
-<p class="note">Payment will be added later. Place your order without online payment.</p>
-<button id="place" onclick="placeOrder()">PLACE ORDER</button>
+<div id="cartItems">Your cart is empty.</div>
+<p class="total">Total: ₹<span id="total">0</span></p>
+
+<h2>Customer Details</h2>
+<label>Your Name</label>
+<input id="customerName" placeholder="Enter your name">
+
+<label>Mobile Number</label>
+<input id="customerPhone" type="tel" maxlength="10" placeholder="10 digit mobile number">
+
+<button class="place" id="placeOrder">PLACE ORDER</button>
 <div id="message"></div>
+</div>
 </div>
 
 <footer>Thank you for choosing HIMS CAFE ❤️</footer>
 
 <script type="module">
-import {initializeApp}
-from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
-
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import {
- getFirestore,collection,addDoc,serverTimestamp
+ getFirestore, collection, addDoc, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 
-const firebaseConfig={
- apiKey:"AIzaSyAbuh75nMcVc-ukm4UPjpZHU9RUYbj97Jc",
- authDomain:"hims-cafe.firebaseapp.com",
- projectId:"hims-cafe",
- storageBucket:"hims-cafe.firebasestorage.app",
- messagingSenderId:"867207874801",
- appId:"1:867207874801:web:ece992ce890f97553f8150"
+const firebaseConfig = {
+ apiKey: "AIzaSyAbuh75nMcVc-ukm4UPjpZHU9RUYbj97Jc",
+ authDomain: "hims-cafe.firebaseapp.com",
+ projectId: "hims-cafe",
+ storageBucket: "hims-cafe.firebasestorage.app",
+ messagingSenderId: "867207874801",
+ appId: "1:867207874801:web:ece992ce890f97553f8150",
+ measurementId: "G-PPCQT5X95T"
 };
 
-const app=initializeApp(firebaseConfig);
-const db=getFirestore(app);
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
 
-const foods=[
- 
- {name:"Chai Small",price:10,image:"https://images.unsplash.com/photo-1571934811356-5cc061b6821f?w=500"},
- {name:"Chai Large",price:15,image:"https://images.unsplash.com/photo-1571934811356-5cc061b6821f?w=500"},disabled:true},
- {name:"Cold Coffee",price:50,image:"https://images.unsplash.com/photo-1461023058943-07fcbe16d735?w=500"},
- {name:"Hot Coffee",price:25,image:"https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=500"},
- {name:"Plain Maggie",price:30,image:"https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=500"},
- {name:"Vegetable Maggie",price:40,image:"https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=500"},
- {name:"Cheese Maggie",price:50,image:"https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=500"},
- {name:"Grill Sandwich",price:50,image:"https://images.unsplash.com/photo-1528735602780-2552fd46c7af?w=500"},
- {name:"Cheese Sandwich",price:70,image:"https://images.unsplash.com/photo-1528735602780-2552fd46c7af?w=500"},
- {name:"White Sauce Pasta Half",price:60,image:"https://images.unsplash.com/photo-1473093295043-cdd812d0e601?w=500"},
- {name:"White Sauce Pasta Full",price:80,image:"https://images.unsplash.com/photo-1473093295043-cdd812d0e601?w=500"},
- {name:"Veg Burger",price:40,image:"https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=500"},
- {name:"Paneer Burger",price:50,image:"https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=500"},
- {name:"Veg Wrap",price:60,image:"https://images.unsplash.com/photo-1626700051175-6818013e1d4f?w=500"},
- {name:"Paneer Wrap",price:80,image:"https://images.unsplash.com/photo-1626700051175-6818013e1d4f?w=500"},
- {name:"Plain Fries Half",price:40,image:"https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=500"},
- {name:"Plain Fries Full",price:60,image:"https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=500"},
- {name:"Peri Peri Fries Half",price:50,image:"https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=500"},
- {name:"Peri Peri Fries Full",price:70,image:"https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=500"},
- {name:"Chilli Potato Half",price:50,image:"https://images.unsplash.com/photo-1518013431117-eb1465fa5752?w=500"},
- {name:"Chilli Potato Full",price:70,image:"https://images.unsplash.com/photo-1518013431117-eb1465fa5752?w=500"}
+const foods = [
+ {name:"Chai Small",price:10,img:"https://images.unsplash.com/photo-1571934811356-5cc061b6821f?w=500"},
+ {name:"Chai Large",price:15,img:"https://images.unsplash.com/photo-1571934811356-5cc061b6821f?w=500"},
+ {name:"Cold Coffee",price:50,img:"https://images.unsplash.com/photo-1461023058943-07fcbe16d735?w=500"},
+ {name:"Hot Coffee",price:25,img:"https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=500"},
+ {name:"Plain Maggie",price:30,img:"https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=500"},
+ {name:"Vegetable Maggie",price:40,img:"https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=500"},
+ {name:"Cheese Maggie",price:50,img:"https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=500"},
+ {name:"Grill Sandwich",price:50,img:"https://images.unsplash.com/photo-1528735602780-2552fd46c7af?w=500"},
+ {name:"Cheese Sandwich",price:70,img:"https://images.unsplash.com/photo-1528735602780-2552fd46c7af?w=500"},
+ {name:"White Sauce Pasta Half",price:60,img:"https://images.unsplash.com/photo-1473093295043-cdd812d0e601?w=500"},
+ {name:"White Sauce Pasta Full",price:80,img:"https://images.unsplash.com/photo-1473093295043-cdd812d0e601?w=500"},
+ {name:"Veg Burger",price:40,img:"https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=500"},
+ {name:"Paneer Burger",price:50,img:"https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=500"},
+ {name:"Veg Wrap",price:60,img:"https://images.unsplash.com/photo-1626700051175-6818013e1d4f?w=500"},
+ {name:"Paneer Wrap",price:80,img:"https://images.unsplash.com/photo-1626700051175-6818013e1d4f?w=500"},
+ {name:"Plain Fries Half",price:40,img:"https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=500"},
+ {name:"Plain Fries Full",price:60,img:"https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=500"},
+ {name:"Peri Peri Fries Half",price:50,img:"https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=500"},
+ {name:"Peri Peri Fries Full",price:70,img:"https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=500"},
+ {name:"Chilli Potato Half",price:50,img:"https://images.unsplash.com/photo-1518013431117-eb1465fa5752?w=500"},
+ {name:"Chilli Potato Full",price:70,img:"https://images.unsplash.com/photo-1518013431117-eb1465fa5752?w=500"}
 ];
 
-const combos=[
- {name:"Veg Maggie + Cold Coffee",price:79},
- {name:"Burger + Coke",price:49},
- {name:"Paneer Burger + Coke",price:59},
- {name:"Grill Sandwich + Cold Coffee",price:89},
- {name:"Veg Wrap + Coke",price:69},
- {name:"Paneer Wrap + Coke",price:89},
- {name:"Coke + Fries + Burger",price:89}
+const combos = [
+ {name:"Veg Maggie + Cold Coffee",price:79,img:"https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=500"},
+ {name:"Burger + Coke",price:49,img:"https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=500"},
+ {name:"Paneer Burger + Coke",price:59,img:"https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=500"},
+ {name:"Grill Sandwich + Cold Coffee",price:89,img:"https://images.unsplash.com/photo-1528735602780-2552fd46c7af?w=500"},
+ {name:"Veg Wrap + Coke",price:69,img:"https://images.unsplash.com/photo-1626700051175-6818013e1d4f?w=500"},
+ {name:"Paneer Wrap + Coke",price:89,img:"https://images.unsplash.com/photo-1626700051175-6818013e1d4f?w=500"},
+ {name:"Coke + Fries + Burger",price:89,img:"https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=500"}
 ];
 
-const basket={};
+let cart = [];
 
-function renderMenu(){
- const menu=document.getElementById("menu");
- menu.innerHTML=foods.map((f,i)=>`
- <div class="item">
- <img src="${f.image}" alt="${f.name}">
- <h3>${f.name}</h3>
- <p>${f.disabled?f.label:"₹"+f.price}</p>
- <button ${f.disabled?"disabled":""} onclick="addItem(${i})">ADD TO CART</button>
- </div>`).join("")+
- combos.map((f,i)=>`
- <div class="item">
- <img src="https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=500">
- <h3>⭐ ${f.name}</h3>
- <p>₹${f.price}</p>
- <button onclick="addCombo(${i})">ADD TO CART</button>
- </div>`).join("");
+function showMenu(items, elementId) {
+ const menu = document.getElementById(elementId);
+ items.forEach((item) => {
+  const card = document.createElement("div");
+  card.className = "card";
+
+  const img = document.createElement("img");
+  img.src = item.img;
+  img.alt = item.name;
+  img.loading = "lazy";
+  img.onerror = () => { img.style.display = "none"; };
+
+  const info = document.createElement("div");
+  info.className = "card-info";
+
+  const name = document.createElement("h3");
+  name.textContent = item.name;
+
+  const price = document.createElement("div");
+  price.className = "price";
+  price.textContent = "₹" + item.price;
+
+  const button = document.createElement("button");
+  button.textContent = "ADD TO CART";
+  button.addEventListener("click", () => addToCart(item));
+
+  info.append(name, price, button);
+  card.append(img, info);
+  menu.append(card);
+ });
 }
 
-function renderCart(){
- const cart=document.getElementById("cart");
- const entries=Object.values(basket);
- if(!entries.length){
-  cart.textContent="Your cart is empty";
-  document.getElementById("total").textContent="Total: ₹0";
+function addToCart(item) {
+ const found = cart.find(x => x.name === item.name);
+ if(found) found.qty++;
+ else cart.push({...item, qty:1});
+ renderCart();
+}
+
+function changeQty(name, change) {
+ const item = cart.find(x => x.name === name);
+ if(!item) return;
+ item.qty += change;
+ if(item.qty <= 0) cart = cart.filter(x => x.name !== name);
+ renderCart();
+}
+
+function renderCart() {
+ const box = document.getElementById("cartItems");
+ box.innerHTML = "";
+
+ if(cart.length === 0) {
+  box.textContent = "Your cart is empty.";
+ } else {
+  cart.forEach(item => {
+   const row = document.createElement("div");
+   row.className = "cart-item";
+
+   const label = document.createElement("span");
+   label.textContent = item.name + " - ₹" + item.price;
+
+   const controls = document.createElement("span");
+   controls.className = "qty";
+
+   const minus = document.createElement("button");
+   minus.textContent = "−";
+   minus.addEventListener("click", () => changeQty(item.name,-1));
+
+   const quantity = document.createElement("strong");
+   quantity.textContent = " " + item.qty + " ";
+
+   const plus = document.createElement("button");
+   plus.textContent = "+";
+   plus.addEventListener("click", () => changeQty(item.name,1));
+
+   controls.append(minus, quantity, plus);
+   row.append(label, controls);
+   box.append(row);
+  });
+ }
+
+ document.getElementById("total").textContent =
+  cart.reduce((sum,item) => sum + item.price * item.qty, 0);
+}
+
+showMenu(foods, "foodMenu");
+showMenu(combos, "comboMenu");
+
+document.getElementById("placeOrder").addEventListener("click", async () => {
+ const name = document.getElementById("customerName").value.trim();
+ const phone = document.getElementById("customerPhone").value.trim();
+ const message = document.getElementById("message");
+ const button = document.getElementById("placeOrder");
+
+ if(!name) {
+  message.textContent = "Please enter your name.";
   return;
  }
- let total=0;
- cart.innerHTML=entries.map((item)=>{
-  total+=item.price*item.qty;
-  return `<div class="cartrow">
-   <div>${item.name}<br>₹${item.price} × ${item.qty}</div>
-   <div class="qty">
-   <button onclick="changeQty('${item.id}',-1)">−</button>
-   ${item.qty}
-   <button onclick="changeQty('${item.id}',1)">+</button>
-   </div>
-  </div>`;
- }).join("");
- document.getElementById("total").textContent="Total: ₹"+total;
-}
+ if(!/^[0-9]{10}$/.test(phone)) {
+  message.textContent = "Please enter a valid 10 digit mobile number.";
+  return;
+ }
+ if(cart.length === 0) {
+  message.textContent = "Please add items to your cart.";
+  return;
+ }
 
-window.addItem=function(i){
- const f=foods[i],id="food_"+i;
- if(!basket[id])basket[id]={id,name:f.name,price:f.price,qty:0,image:f.image};
- basket[id].qty++;
- renderCart();
-};
+ const total = cart.reduce((sum,item) => sum + item.price * item.qty, 0);
+ const orderItems = cart.map(item => ({
+  name:item.name,
+  price:item.price,
+  qty:item.qty,
+  image:item.img
+ }));
 
-window.addCombo=function(i){
- const f=combos[i],id="combo_"+i;
- if(!basket[id])basket[id]={id,name:f.name,price:f.price,qty:0,image:"https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=500"};
- basket[id].qty++;
- renderCart();
-};
+ button.disabled = true;
+ button.textContent = "PLACING ORDER...";
+ message.textContent = "";
 
-window.changeQty=function(id,change){
- if(!basket[id])return;
- basket[id].qty+=change;
- if(basket[id].qty<=0)delete basket[id];
- renderCart();
-};
-
-window.placeOrder=async function(){
- const name=document.getElementById("customerName").value.trim();
- const phone=document.getElementById("customerPhone").value.trim();
- const message=document.getElementById("message");
- const button=document.getElementById("place");
- const items=Object.values(basket);
-
- if(!name){message.textContent="Please enter your name.";return;}
- if(!/^[0-9]{10}$/.test(phone)){message.textContent="Enter a valid 10 digit mobile number.";return;}
- if(!items.length){message.textContent="Please add items to your cart.";return;}
-
- const total=items.reduce((sum,item)=>sum+item.price*item.qty,0);
- button.disabled=true;
- message.textContent="Submitting your order...";
-
- try{
-  const result=await addDoc(collection(db,"orders"),{
-   name,phone,
-   items:items.map(item=>({
-    name:item.name,
-    price:item.price,
-    qty:item.qty,
-    image:item.image
-   })),
+ try {
+  await addDoc(collection(db, "orders"), {
+   name,
+   phone,
+   items:orderItems,
    total,
    status:"Pending",
    createdAt:serverTimestamp()
   });
 
-  message.textContent="Order placed successfully! Order ID: "+result.id;
-  Object.keys(basket).forEach(k=>delete basket[k]);
+  message.textContent = "✅ Order placed successfully! HIMS CAFE will contact you.";
+  cart = [];
   renderCart();
-  document.getElementById("customerName").value="";
-  document.getElementById("customerPhone").value="";
- }catch(error){
+  document.getElementById("customerName").value = "";
+  document.getElementById("customerPhone").value = "";
+ } catch(error) {
   console.error(error);
-  message.textContent="Order failed: "+error.message;
+  message.textContent = "Order failed. Please try again. " + error.message;
+ } finally {
+  button.disabled = false;
+  button.textContent = "PLACE ORDER";
  }
- button.disabled=false;
-};
-
-renderMenu();
-renderCart();
+});
 </script>
 </body>
 </html>
